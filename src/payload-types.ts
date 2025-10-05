@@ -69,6 +69,10 @@ export interface Config {
   collections: {
     users: User;
     media: Media;
+    routes: Route;
+    functions: Function;
+    endpoints: Endpoint;
+    keys: Key;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
@@ -77,6 +81,10 @@ export interface Config {
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    routes: RoutesSelect<false> | RoutesSelect<true>;
+    functions: FunctionsSelect<false> | FunctionsSelect<true>;
+    endpoints: EndpointsSelect<false> | EndpointsSelect<true>;
+    keys: KeysSelect<false> | KeysSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -119,6 +127,8 @@ export interface UserAuthOperations {
  */
 export interface User {
   id: string;
+  firstName?: string | null;
+  lastName?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -157,6 +167,135 @@ export interface Media {
   focalY?: number | null;
 }
 /**
+ * Create API routes and link them to functions. Routes are automatically registered with the server.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "routes".
+ */
+export interface Route {
+  id: string;
+  name: string;
+  path: string;
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  description?: string | null;
+  function: string | Function;
+  endpoint?: (string | null) | Endpoint;
+  /**
+   * If enabled, users must be authenticated to access this route
+   */
+  requiresAuth?: boolean | null;
+  rateLimit?: {
+    windowMs?: number | null;
+    maxRequests?: number | null;
+  };
+  isActive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Create and manage API function handlers. Choose to import from files or write code inline.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "functions".
+ */
+export interface Function {
+  id: string;
+  name: string;
+  description?: string | null;
+  service: 'filemaker' | 'gpt' | 'anthropic' | 'ollama' | 'knowi' | 'other';
+  implementationType: 'file' | 'inline';
+  /**
+   * Relative path to the function file (e.g., services/filemaker/simpleQ.js)
+   */
+  functionPath?: string | null;
+  /**
+   * The export name from the module (e.g., "default", "simpleQ")
+   */
+  exportName?: string | null;
+  /**
+   * Write your function code here. Function signature: async (req, res, payload) => {}
+   */
+  inlineCode?: string | null;
+  parameters?:
+    | {
+        paramName: string;
+        paramType: 'string' | 'number' | 'boolean' | 'object' | 'array';
+        required?: boolean | null;
+        defaultValue?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  responseType?: ('json' | 'text' | 'stream' | 'file') | null;
+  timeout?: number | null;
+  isAsync?: boolean | null;
+  isActive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "endpoints".
+ */
+export interface Endpoint {
+  id: string;
+  name: string;
+  /**
+   * Base URL for the endpoint (e.g., http://localhost:8080/api)
+   */
+  baseUrl: string;
+  version?: string | null;
+  description?: string | null;
+  environment: 'development' | 'staging' | 'production';
+  headers?:
+    | {
+        key: string;
+        value: string;
+        id?: string | null;
+      }[]
+    | null;
+  timeout?: number | null;
+  retryAttempts?: number | null;
+  isActive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * API Keys are authentication tokens that inherit permissions from their associated User.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "keys".
+ */
+export interface Key {
+  id: string;
+  /**
+   * Friendly name for this API key (e.g., "Production Server", "Mobile App")
+   */
+  name: string;
+  /**
+   * The actual API key string used for authentication
+   */
+  keyValue: string;
+  /**
+   * Optional notes about this key (e.g., where it's used)
+   */
+  description?: string | null;
+  /**
+   * Optional expiration date. Leave empty for no expiration.
+   */
+  expiresAt?: string | null;
+  /**
+   * Inactive keys cannot be used for authentication
+   */
+  isActive?: boolean | null;
+  createdAt: string;
+  lastUsedAt?: string | null;
+  /**
+   * Total number of times this key has been used
+   */
+  usageCount?: number | null;
+  updatedAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents".
  */
@@ -170,6 +309,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: string | Media;
+      } | null)
+    | ({
+        relationTo: 'routes';
+        value: string | Route;
+      } | null)
+    | ({
+        relationTo: 'functions';
+        value: string | Function;
+      } | null)
+    | ({
+        relationTo: 'endpoints';
+        value: string | Endpoint;
+      } | null)
+    | ({
+        relationTo: 'keys';
+        value: string | Key;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -218,6 +373,8 @@ export interface PayloadMigration {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  firstName?: T;
+  lastName?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -252,6 +409,94 @@ export interface MediaSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "routes_select".
+ */
+export interface RoutesSelect<T extends boolean = true> {
+  name?: T;
+  path?: T;
+  method?: T;
+  description?: T;
+  function?: T;
+  endpoint?: T;
+  requiresAuth?: T;
+  rateLimit?:
+    | T
+    | {
+        windowMs?: T;
+        maxRequests?: T;
+      };
+  isActive?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "functions_select".
+ */
+export interface FunctionsSelect<T extends boolean = true> {
+  name?: T;
+  description?: T;
+  service?: T;
+  implementationType?: T;
+  functionPath?: T;
+  exportName?: T;
+  inlineCode?: T;
+  parameters?:
+    | T
+    | {
+        paramName?: T;
+        paramType?: T;
+        required?: T;
+        defaultValue?: T;
+        id?: T;
+      };
+  responseType?: T;
+  timeout?: T;
+  isAsync?: T;
+  isActive?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "endpoints_select".
+ */
+export interface EndpointsSelect<T extends boolean = true> {
+  name?: T;
+  baseUrl?: T;
+  version?: T;
+  description?: T;
+  environment?: T;
+  headers?:
+    | T
+    | {
+        key?: T;
+        value?: T;
+        id?: T;
+      };
+  timeout?: T;
+  retryAttempts?: T;
+  isActive?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "keys_select".
+ */
+export interface KeysSelect<T extends boolean = true> {
+  name?: T;
+  keyValue?: T;
+  description?: T;
+  expiresAt?: T;
+  isActive?: T;
+  createdAt?: T;
+  lastUsedAt?: T;
+  usageCount?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

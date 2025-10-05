@@ -1,0 +1,178 @@
+⏺ Routes → Endpoints Relationship Explained
+
+  Visual Hierarchy
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │                      INCOMING REQUEST                        │
+  │              GET /api/knowi?key=xxx&page=1                   │
+  └────────────────────────┬────────────────────────────────────┘
+                           │
+                           ▼
+           ┌───────────────────────────────┐
+           │        KEY (Required)          │
+           │  ┌─────────────────────────┐  │
+           │  │ keyValue: "7d789c71..." │  │
+           │  │ isActive: true          │  │
+           │  │ expiresAt: null         │  │
+           │  └─────────────────────────┘  │
+           └───────────────┬───────────────┘
+                           │ Validates
+                           ▼
+           ┌───────────────────────────────┐
+           │       ROUTE (Required)         │
+           │  ┌─────────────────────────┐  │
+           │  │ path: "/api/knowi"      │  │
+           │  │ method: "GET"           │  │
+           │  │ requiresAuth: true      │  │
+           │  │ function: [REF] ────────┼──┐
+           │  │ endpoint: [REF or NULL] │  │
+           │  └─────────────────────────┘  │
+           └───────────────┬───────────────┘
+                           │
+              ┌────────────┴────────────┐
+              ▼                         ▼
+    ┌──────────────────┐      ┌──────────────────┐
+    │ FUNCTION (Req'd) │      │ ENDPOINT (Opt.)  │
+    │ ┌──────────────┐ │      │ ┌──────────────┐ │
+    │ │ name: "..."  │ │      │ │ baseUrl: ... │ │
+    │ │ service:     │ │      │ │ headers: ... │ │
+    │ │   "knowi"    │ │      │ │ timeout: ... │ │
+    │ │ code/path    │ │      │ └──────────────┘ │
+    │ └──────────────┘ │      └──────────────────┘
+    └────────┬─────────┘               │
+             │                         │
+             │ Executes                │ Used if present
+             ▼                         ▼
+      ┌──────────────────────────────────┐
+      │       BUSINESS LOGIC             │
+      └──────────────────────────────────┘
+
+  Three Route Patterns
+
+  Pattern 1: Internal Database Query (No Endpoint Needed)
+
+  ┌──────────────────────────────────────────────────────────────┐
+  │ Route: /api/knowi                                             │
+  ├──────────────────────────────────────────────────────────────┤
+  │ Function: knowiHandler                                        │
+  │   ├─ Connects to MySQL directly                              │
+  │   ├─ Queries rdi_business database                           │
+  │   └─ Returns paginated results                               │
+  ├──────────────────────────────────────────────────────────────┤
+  │ Endpoint: NULL ❌                                             │
+  │   └─ Not needed - direct DB access                           │
+  └──────────────────────────────────────────────────────────────┘
+
+  Flow:
+  Request → Route → Function → MySQL Database → Response
+                       ↓
+                (uses env vars)
+                RDI_BUSINESS_DB_HOST
+                RDI_BUSINESS_DB_USERNAME
+
+  Pattern 2: External API Call (Endpoint Required)
+
+  ┌──────────────────────────────────────────────────────────────┐
+  │ Route: /api/filemaker/search                                  │
+  ├──────────────────────────────────────────────────────────────┤
+  │ Function: filemakerSearch                                     │
+  │   ├─ Builds FileMaker query                                  │
+  │   ├─ Uses endpoint config for connection                     │
+  │   └─ Transforms response                                      │
+  ├──────────────────────────────────────────────────────────────┤
+  │ Endpoint: FileMaker Production ✅                             │
+  │   ├─ baseUrl: "https://fm.company.com/fmi/data/v1"          │
+  │   ├─ headers: { "Authorization": "Bearer ..." }             │
+  │   ├─ timeout: 30000                                          │
+  │   └─ environment: "production"                               │
+  └──────────────────────────────────────────────────────────────┘
+
+  Flow:
+  Request → Route → Function → Endpoint Config → FileMaker Server
+                       ↓            ↓
+                (business logic) (connection)
+
+  Pattern 3: Pure Logic (No Endpoint Needed)
+
+  ┌──────────────────────────────────────────────────────────────┐
+  │ Route: /api/health                                            │
+  ├──────────────────────────────────────────────────────────────┤
+  │ Function: healthCheck                                         │
+  │   ├─ Checks internal services                                │
+  │   ├─ Returns status object                                   │
+  │   └─ No external calls                                        │
+  ├──────────────────────────────────────────────────────────────┤
+  │ Endpoint: NULL ❌                                             │
+  │   └─ Pure computation                                         │
+  └──────────────────────────────────────────────────────────────┘
+
+  Flow:
+  Request → Route → Function → Response
+                       ↓
+                (logic only)
+
+  When to Use Endpoint
+
+  ┌─────────────────────────────────────────────────────────┐
+  │           DECISION TREE: Do I need an Endpoint?         │
+  └─────────────────────────────────────────────────────────┘
+
+  Does your Function call an EXTERNAL API/service?
+                      │
+          ┌───────────┴───────────┐
+          │                       │
+         YES                     NO
+          │                       │
+          ▼                       ▼
+    Need Endpoint           No Endpoint
+    ✅ Use it               ❌ Leave null
+          │                       │
+          ├─ FileMaker            ├─ Direct DB query
+          ├─ OpenAI API           ├─ Redis cache
+          ├─ Stripe API           ├─ File system
+          ├─ External REST        ├─ Pure logic
+          └─ Third-party          └─ Internal calc
+
+  Real-World Example Matrix
+
+  | Route Path           | Function      | Needs Endpoint? | Why?                                      |
+  |----------------------|---------------|-----------------|-------------------------------------------|
+  | /api/knowi           | knowiHandler  | ❌ No            | Direct MySQL connection via env vars      |
+  | /api/gpt/chat        | gptHandler    | ✅ Yes           | Calls OpenAI API - needs baseUrl, headers |
+  | /api/filemaker/query | fmQuery       | ✅ Yes           | Calls FileMaker - needs auth, base URL    |
+  | /api/health          | healthCheck   | ❌ No            | Returns {status: "ok"} - no external call |
+  | /api/transform       | dataTransform | ❌ No            | Pure data manipulation                    |
+  | /api/stripe/webhook  | stripeWebhook | ✅ Yes           | May call back to Stripe API               |
+
+  Current /api/knowi Implementation
+
+  Route: /api/knowi
+    ├─ path: "/api/knowi"
+    ├─ method: "GET"
+    ├─ requiresAuth: true
+    ├─ function: knowiHandler ──────┐
+    └─ endpoint: null ❌             │
+                                     │
+                                     ▼
+  Function: knowiHandler
+    ├─ import knowiDb from '@/services/knowi/knowiDb.js'
+    ├─ const result = await knowiDb.getPaginatedKnowiRecords()
+    └─ return Response.json(result)
+                  ↓
+  knowiDb.js
+    ├─ Uses process.env.RDI_BUSINESS_DB_HOST
+    ├─ Direct MySQL connection
+    └─ No HTTP call needed
+
+  Summary
+
+  Endpoint is optional because:
+
+  1. Not all routes call external services - Some query internal databases, some do pure logic
+  2. Different connection methods - DB connections use env vars, external APIs use Endpoint config
+  3. Flexibility - Simple routes shouldn't require creating unused Endpoint records
+
+  Endpoint is used when:
+  - Function needs to call external HTTP APIs
+  - You want to manage multiple environments (dev/staging/prod)
+  - Connection details (URL, headers, timeout) should be configurable in admin
