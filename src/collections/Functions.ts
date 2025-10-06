@@ -37,17 +37,13 @@ export const Functions: CollectionConfig = {
     },
     {
       name: 'service',
-      type: 'select',
+      type: 'relationship',
+      relationTo: 'service-categories',
       required: true,
-      options: [
-        { label: 'FileMaker', value: 'filemaker' },
-        { label: 'GPT', value: 'gpt' },
-        { label: 'Anthropic', value: 'anthropic' },
-        { label: 'Ollama', value: 'ollama' },
-        { label: 'Knowi', value: 'knowi' },
-        { label: 'Other', value: 'other' },
-      ],
       label: 'Service Category',
+      admin: {
+        description: 'Select the service category for this function',
+      },
     },
     {
       name: 'implementationType',

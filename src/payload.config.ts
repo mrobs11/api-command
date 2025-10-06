@@ -13,6 +13,7 @@ import { Routes } from './collections/Routes'
 import { Functions } from './collections/Functions'
 import { Endpoints } from './collections/Endpoints'
 import { Keys } from './collections/Keys'
+import { ServiceCategories } from './collections/ServiceCategories'
 import { customEndpoints } from './server/endpoints'
 
 const filename = fileURLToPath(import.meta.url)
@@ -25,7 +26,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media, Routes, Functions, Endpoints, Keys],
+  collections: [Users, Media, Routes, Functions, Endpoints, Keys, ServiceCategories],
   endpoints: customEndpoints,
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET!,

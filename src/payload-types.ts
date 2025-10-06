@@ -73,6 +73,7 @@ export interface Config {
     functions: Function;
     endpoints: Endpoint;
     keys: Key;
+    'service-categories': ServiceCategory;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
@@ -85,6 +86,7 @@ export interface Config {
     functions: FunctionsSelect<false> | FunctionsSelect<true>;
     endpoints: EndpointsSelect<false> | EndpointsSelect<true>;
     keys: KeysSelect<false> | KeysSelect<true>;
+    'service-categories': ServiceCategoriesSelect<false> | ServiceCategoriesSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -202,7 +204,10 @@ export interface Function {
   id: string;
   name: string;
   description?: string | null;
-  service: 'filemaker' | 'gpt' | 'anthropic' | 'ollama' | 'knowi' | 'other';
+  /**
+   * Select the service category for this function
+   */
+  service: string | ServiceCategory;
   implementationType: 'file' | 'inline';
   /**
    * Relative path to the function file (e.g., services/filemaker/simpleQ.js)
@@ -229,6 +234,33 @@ export interface Function {
   timeout?: number | null;
   isAsync?: boolean | null;
   isActive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Service categories for organizing functions
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-categories".
+ */
+export interface ServiceCategory {
+  id: string;
+  /**
+   * Display name for the service category
+   */
+  name: string;
+  /**
+   * Unique identifier for this category (lowercase, no spaces)
+   */
+  value: string;
+  /**
+   * Optional description of this service category
+   */
+  description?: string | null;
+  /**
+   * Optional icon name or emoji
+   */
+  icon?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -325,6 +357,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'keys';
         value: string | Key;
+      } | null)
+    | ({
+        relationTo: 'service-categories';
+        value: string | ServiceCategory;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -497,6 +533,18 @@ export interface KeysSelect<T extends boolean = true> {
   lastUsedAt?: T;
   usageCount?: T;
   updatedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-categories_select".
+ */
+export interface ServiceCategoriesSelect<T extends boolean = true> {
+  name?: T;
+  value?: T;
+  description?: T;
+  icon?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
