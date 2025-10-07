@@ -33,10 +33,9 @@ async function seedData() {
       data: {
         name: 'Admin Key',
         keyValue: process.env.API_KEY || 'your-admin-key-here',
-        keyType: 'admin',
         description: 'Master admin key with full access',
         isActive: true,
-      },
+      } as any,
     })
     console.log(`✓ Created admin key: ${adminKey.name}`)
 
@@ -45,10 +44,9 @@ async function seedData() {
       data: {
         name: 'Knowi Key',
         keyValue: process.env.KNOWI_API_KEY || 'knowi-key-here',
-        keyType: 'knowi',
         description: 'Key for Knowi database access',
         isActive: true,
-      },
+      } as any,
     })
     console.log(`✓ Created knowi key: ${knowiKey.name}`)
 
@@ -183,7 +181,7 @@ async function seedData() {
         function: knowiFunction.id,
         endpoint: devEndpoint.id,
         requiresAuth: true,
-        allowedKeys: [knowiKey.id],
+        // allowedKeys: [knowiKey.id],
         isActive: true,
       },
     })
@@ -199,7 +197,7 @@ async function seedData() {
         function: simpleQFunction.id,
         endpoint: devEndpoint.id,
         requiresAuth: true,
-        allowedKeys: [adminKey.id],
+        // allowedKeys: [adminKey.id],
         isActive: true,
       },
     })
@@ -215,7 +213,7 @@ async function seedData() {
         function: gptChatFunction.id,
         endpoint: devEndpoint.id,
         requiresAuth: true,
-        allowedKeys: [adminKey.id],
+        // allowedKeys: [adminKey.id],
         isActive: true,
       },
     })
@@ -231,7 +229,7 @@ async function seedData() {
         function: anthropicFunction.id,
         endpoint: devEndpoint.id,
         requiresAuth: true,
-        allowedKeys: [adminKey.id],
+        // allowedKeys: [adminKey.id],
         isActive: true,
       },
     })
@@ -247,7 +245,7 @@ async function seedData() {
         function: ollamaFunction.id,
         endpoint: devEndpoint.id,
         requiresAuth: true,
-        allowedKeys: [adminKey.id],
+        // allowedKeys: [adminKey.id],
         isActive: true,
       },
     })

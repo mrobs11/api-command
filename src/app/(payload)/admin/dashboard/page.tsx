@@ -12,6 +12,10 @@ interface Stats {
   activeFunctions: number
   totalEndpoints: number
   recentActivity: any[]
+  apiLogs?: {
+    total: number
+    recent: any[]
+  }
 }
 
 interface ConnectionData {
@@ -31,6 +35,7 @@ export default function Dashboard() {
     activeFunctions: 0,
     totalEndpoints: 0,
     recentActivity: [],
+    apiLogs: { total: 0, recent: [] },
   })
 
   const [connections, setConnections] = useState<ConnectionData>({
@@ -41,6 +46,8 @@ export default function Dashboard() {
   })
 
   const [loading, setLoading] = useState(true)
+  const [selectedLog, setSelectedLog] = useState<any>(null)
+  const [logDetails, setLogDetails] = useState<any>(null)
 
   useEffect(() => {
     fetchDashboardData()
@@ -69,6 +76,7 @@ export default function Dashboard() {
         activeFunctions: data.stats.functions.active || 0,
         totalEndpoints: data.stats.endpoints.total || 0,
         recentActivity: data.stats.keys.recentActivity || [],
+        apiLogs: data.stats.apiLogs || { total: 0, recent: [] },
       })
 
       setConnections(data.connections)
@@ -78,6 +86,26 @@ export default function Dashboard() {
       console.error('Error fetching dashboard data:', error)
       setLoading(false)
     }
+  }
+
+  async function fetchLogDetails(logId: string) {
+    try {
+      const response = await fetch(`/api/api-logs/${logId}`)
+      const data = await response.json()
+      setLogDetails(data)
+    } catch (error) {
+      console.error('Error fetching log details:', error)
+    }
+  }
+
+  function handleLogClick(log: any) {
+    setSelectedLog(log)
+    fetchLogDetails(log.id)
+  }
+
+  function closeLogDetails() {
+    setSelectedLog(null)
+    setLogDetails(null)
   }
 
   if (loading) {
@@ -142,28 +170,138 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Recent Activity */}
+      {/* Recent API Logs */}
       <div className="section">
-        <h2>Recent API Activity</h2>
-        <div className="activity-list">
-          {stats.recentActivity.length === 0 ? (
-            <p className="no-data">No recent activity</p>
+        <h2>Recent API Calls</h2>
+        <div className="logs-table">
+          {!stats.apiLogs || stats.apiLogs.recent.length === 0 ? (
+            <p className="no-data">No API calls logged yet</p>
           ) : (
-            stats.recentActivity.map((key: any) => (
-              <div key={key.id} className="activity-item">
-                <div className="activity-icon">🔑</div>
-                <div className="activity-details">
-                  <div className="activity-name">{key.name}</div>
-                  <div className="activity-meta">
-                    <span>Used {key.usageCount || 0} times</span>
-                    <span>Last: {new Date(key.lastUsedAt).toLocaleString()}</span>
-                  </div>
-                </div>
-              </div>
-            ))
+            <table>
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Method</th>
+                  <th>Path</th>
+                  <th>Status</th>
+                  <th>Response Time</th>
+                  <th>API Key</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.apiLogs.recent.map((log: any) => (
+                  <tr key={log.id} onClick={() => handleLogClick(log)} style={{ cursor: 'pointer' }}>
+                    <td className="log-timestamp">{new Date(log.timestamp).toLocaleString()}</td>
+                    <td>
+                      <span className={`method-badge ${log.method.toLowerCase()}`}>
+                        {log.method}
+                      </span>
+                    </td>
+                    <td className="path">{log.path}</td>
+                    <td>
+                      <span className={`status-badge ${log.statusCode < 400 ? 'success' : 'error'}`}>
+                        {log.statusCode}
+                      </span>
+                    </td>
+                    <td className="response-time">
+                      {log.responseTime ? `${log.responseTime}ms` : '-'}
+                    </td>
+                    <td className="key-name">{log.keyName || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
       </div>
+
+      {/* Log Details Modal */}
+      {selectedLog && (
+        <div className="modal-overlay" onClick={closeLogDetails}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>API Call Details</h2>
+              <button className="modal-close" onClick={closeLogDetails}>×</button>
+            </div>
+
+            {logDetails ? (
+              <div className="modal-body">
+                <div className="detail-section">
+                  <h3>Request Information</h3>
+                  <div className="detail-row">
+                    <span className="detail-label">Timestamp:</span>
+                    <span>{new Date(logDetails.timestamp).toLocaleString()}</span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="detail-label">Method:</span>
+                    <span className={`method-badge ${logDetails.method.toLowerCase()}`}>
+                      {logDetails.method}
+                    </span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="detail-label">Path:</span>
+                    <span className="path">{logDetails.path}</span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="detail-label">Status Code:</span>
+                    <span className={`status-badge ${logDetails.statusCode < 400 ? 'success' : 'error'}`}>
+                      {logDetails.statusCode}
+                    </span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="detail-label">Response Time:</span>
+                    <span className="response-time">{logDetails.responseTime}ms</span>
+                  </div>
+                  {logDetails.ipAddress && (
+                    <div className="detail-row">
+                      <span className="detail-label">IP Address:</span>
+                      <span>{logDetails.ipAddress}</span>
+                    </div>
+                  )}
+                  {logDetails.userAgent && (
+                    <div className="detail-row">
+                      <span className="detail-label">User Agent:</span>
+                      <span className="user-agent">{logDetails.userAgent}</span>
+                    </div>
+                  )}
+                </div>
+
+                {logDetails.requestQuery && Object.keys(logDetails.requestQuery).length > 0 && (
+                  <div className="detail-section">
+                    <h3>Query Parameters</h3>
+                    <pre className="json-display">{JSON.stringify(logDetails.requestQuery, null, 2)}</pre>
+                  </div>
+                )}
+
+                {logDetails.requestBody && (
+                  <div className="detail-section">
+                    <h3>Request Body</h3>
+                    <pre className="json-display">{JSON.stringify(logDetails.requestBody, null, 2)}</pre>
+                  </div>
+                )}
+
+                {logDetails.responseBody && (
+                  <div className="detail-section">
+                    <h3>Response Body</h3>
+                    <pre className="json-display">{JSON.stringify(logDetails.responseBody, null, 2)}</pre>
+                  </div>
+                )}
+
+                {logDetails.errorMessage && (
+                  <div className="detail-section error-section">
+                    <h3>Error Message</h3>
+                    <p className="error-message">{logDetails.errorMessage}</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="modal-body">
+                <p>Loading details...</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
     </div>
   )

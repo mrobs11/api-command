@@ -29,8 +29,8 @@ export const ServiceCategories: CollectionConfig = {
       admin: {
         description: 'Unique identifier for this category (lowercase, no spaces)',
       },
-      validate: (val: string) => {
-        if (!val) return 'Value is required'
+      validate: (val: unknown) => {
+        if (typeof val !== 'string' || !val) return 'Value is required'
         if (!/^[a-z0-9-_]+$/.test(val)) {
           return 'Value must be lowercase letters, numbers, hyphens, or underscores only'
         }

@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
     const payload = await getPayload({ config })
 
     // Fetch all collections data in parallel
-    const [routes, keys, functions, endpoints, serviceCategories] = await Promise.all([
+    const [routes, keys, functions, endpoints, serviceCategories, apiLogs] = await Promise.all([
       payload.find({
         collection: 'routes',
         limit: 1000,
@@ -31,6 +31,12 @@ export async function GET(req: NextRequest) {
       payload.find({
         collection: 'service-categories',
         limit: 100,
+      }),
+      payload.find({
+        collection: 'api-logs',
+        limit: 50,
+        sort: '-timestamp',
+        depth: 1,
       }),
     ])
 
@@ -85,6 +91,20 @@ export async function GET(req: NextRequest) {
           name: c.name,
           value: c.value,
           icon: c.icon,
+        })),
+      },
+      apiLogs: {
+        total: apiLogs.totalDocs,
+        recent: apiLogs.docs.map((log: any) => ({
+          id: log.id,
+          timestamp: log.timestamp,
+          method: log.method,
+          path: log.path,
+          statusCode: log.statusCode,
+          responseTime: log.responseTime,
+          routeName: typeof log.route === 'object' ? log.route?.path : null,
+          keyName: typeof log.apiKey === 'object' ? log.apiKey?.name : null,
+          errorMessage: log.errorMessage,
         })),
       },
     }

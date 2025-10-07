@@ -74,6 +74,7 @@ export interface Config {
     endpoints: Endpoint;
     keys: Key;
     'service-categories': ServiceCategory;
+    'api-logs': ApiLog;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
@@ -87,6 +88,7 @@ export interface Config {
     endpoints: EndpointsSelect<false> | EndpointsSelect<true>;
     keys: KeysSelect<false> | KeysSelect<true>;
     'service-categories': ServiceCategoriesSelect<false> | ServiceCategoriesSelect<true>;
+    'api-logs': ApiLogsSelect<false> | ApiLogsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -106,22 +108,34 @@ export interface Config {
   };
 }
 export interface UserAuthOperations {
-  forgotPassword: {
-    email: string;
-    password: string;
-  };
-  login: {
-    email: string;
-    password: string;
-  };
+  forgotPassword:
+    | {
+        email: string;
+      }
+    | {
+        username: string;
+      };
+  login:
+    | {
+        email: string;
+        password: string;
+      }
+    | {
+        password: string;
+        username: string;
+      };
   registerFirstUser: {
-    email: string;
     password: string;
-  };
-  unlock: {
+    username: string;
     email: string;
-    password: string;
   };
+  unlock:
+    | {
+        email: string;
+      }
+    | {
+        username: string;
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -131,9 +145,15 @@ export interface User {
   id: string;
   firstName?: string | null;
   lastName?: string | null;
+  /**
+   * Indicates if 2FA is currently enabled for this account
+   */
+  twoFactorEnabled?: boolean | null;
+  twoFactorSecret?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
+  username: string;
   resetPasswordToken?: string | null;
   resetPasswordExpiration?: string | null;
   salt?: string | null;
@@ -329,6 +349,64 @@ export interface Key {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "api-logs".
+ */
+export interface ApiLog {
+  id: string;
+  timestamp: string;
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  path: string;
+  route?: (string | null) | Route;
+  apiKey?: (string | null) | Key;
+  statusCode: number;
+  /**
+   * Time taken to process the request in milliseconds
+   */
+  responseTime?: number | null;
+  requestHeaders?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  requestQuery?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  requestBody?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  responseBody?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  errorMessage?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
@@ -361,6 +439,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'service-categories';
         value: string | ServiceCategory;
+      } | null)
+    | ({
+        relationTo: 'api-logs';
+        value: string | ApiLog;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -411,9 +493,12 @@ export interface PayloadMigration {
 export interface UsersSelect<T extends boolean = true> {
   firstName?: T;
   lastName?: T;
+  twoFactorEnabled?: T;
+  twoFactorSecret?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
+  username?: T;
   resetPasswordToken?: T;
   resetPasswordExpiration?: T;
   salt?: T;
@@ -543,6 +628,28 @@ export interface ServiceCategoriesSelect<T extends boolean = true> {
   value?: T;
   description?: T;
   icon?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "api-logs_select".
+ */
+export interface ApiLogsSelect<T extends boolean = true> {
+  timestamp?: T;
+  method?: T;
+  path?: T;
+  route?: T;
+  apiKey?: T;
+  statusCode?: T;
+  responseTime?: T;
+  requestHeaders?: T;
+  requestQuery?: T;
+  requestBody?: T;
+  responseBody?: T;
+  errorMessage?: T;
+  ipAddress?: T;
+  userAgent?: T;
   updatedAt?: T;
   createdAt?: T;
 }

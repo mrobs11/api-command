@@ -127,8 +127,8 @@ export async function validateRoutePermissions(payload: Payload) {
       }
 
       // Check if key has access to this route
-      if (route.allowedKeys && route.allowedKeys.length > 0) {
-        const hasAccess = route.allowedKeys.some(
+      if ((route as any).allowedKeys && (route as any).allowedKeys.length > 0) {
+        const hasAccess = (route as any).allowedKeys.some(
           (allowedKey: any) => allowedKey.id === apiKey.id || allowedKey === apiKey.id,
         )
 

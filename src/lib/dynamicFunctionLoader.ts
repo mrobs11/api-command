@@ -75,13 +75,13 @@ async function executeInlineCode(
 
     // Fix broken string literals - join lines that were split inside strings
     // Match pattern: 'text\ntext' or "text\ntext" and remove the newline
-    code = code.replace(/(['"])[^\n'"]*\n[^\n'"]*\1/g, (match) => {
+    code = code.replace(/(['"])[^\n'"]*\n[^\n'"]*\1/g, (match: string) => {
       return match.replace(/\n/g, ' ')
     })
 
     // Normalize whitespace - remove all leading whitespace from each line
     // and join with newlines (AsyncFunction accepts multi-line code)
-    const lines = code.split('\n').map(line => line.trim()).filter(line => line.length > 0)
+    const lines = code.split('\n').map((line: string) => line.trim()).filter((line: string) => line.length > 0)
     code = lines.join('\n')
 
     console.log('Executing inline code (first 200 chars):', code.substring(0, 200))
