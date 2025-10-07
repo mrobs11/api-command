@@ -21,6 +21,15 @@ export const Keys: CollectionConfig = {
       },
     },
     {
+      name: 'keyGenerator',
+      type: 'ui',
+      admin: {
+        components: {
+          Field: '@/components/KeyGeneratorField#default',
+        },
+      },
+    },
+    {
       name: 'keyValue',
       type: 'text',
       required: true,
