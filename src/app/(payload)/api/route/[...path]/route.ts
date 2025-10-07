@@ -5,22 +5,31 @@ import { requireAuth, validateApiKey } from '@/lib/apiAuth'
 import { loadAndExecuteFunction } from '@/lib/dynamicFunctionLoader'
 import { logApiCall, extractRequestData } from '@/lib/apiLogger'
 
-export async function GET(req: NextRequest) {
+/**
+ * Generic Dynamic Route Handler
+ * Handles all routes defined in the Routes collection
+ * Path pattern: /api/route/*
+ */
+
+async function handleRequest(req: NextRequest, method: string) {
   const startTime = Date.now()
   let routeId: string | undefined
   let apiKeyId: string | undefined
 
   try {
     const payload = await getPayload({ config })
-    const url = new URL(req.url)
+    const pathname = new URL(req.url).pathname
     const requestData = extractRequestData(req)
+
+    // Extract the actual path (remove /api/route prefix)
+    const routePath = pathname.replace(/^\/api\/route/, '')
 
     // Get the route configuration from database
     const routeResult = await payload.find({
       collection: 'routes',
       where: {
-        path: { equals: '/api/knowi' },
-        method: { equals: 'GET' },
+        path: { equals: routePath },
+        method: { equals: method },
         isActive: { equals: true },
       },
       limit: 1,
@@ -29,18 +38,18 @@ export async function GET(req: NextRequest) {
     if (routeResult.docs.length === 0) {
       const responseTime = Date.now() - startTime
       await logApiCall(payload, req, {
-        method: 'GET',
-        path: '/api/knowi',
+        method,
+        path: pathname,
         statusCode: 404,
         responseTime,
         requestQuery: requestData.query,
         requestHeaders: requestData.headers,
-        errorMessage: 'Route not found or inactive',
+        errorMessage: `Route not found: ${method} ${routePath}`,
       })
 
       return Response.json({
         error: 'Not Found',
-        message: 'Route not found or inactive',
+        message: `Route not found: ${method} ${routePath}`,
       }, { status: 404 })
     }
 
@@ -54,8 +63,8 @@ export async function GET(req: NextRequest) {
       if (!authResult.success && authResult.error) {
         const responseTime = Date.now() - startTime
         await logApiCall(payload, req, {
-          method: 'GET',
-          path: '/api/knowi',
+          method,
+          path: pathname,
           routeId,
           statusCode: authResult.error.status,
           responseTime,
@@ -79,8 +88,8 @@ export async function GET(req: NextRequest) {
     if (!route.function) {
       const responseTime = Date.now() - startTime
       await logApiCall(payload, req, {
-        method: 'GET',
-        path: '/api/knowi',
+        method,
+        path: pathname,
         routeId,
         apiKeyId,
         statusCode: 500,
@@ -104,8 +113,8 @@ export async function GET(req: NextRequest) {
     if (!functionDoc || !functionDoc.isActive) {
       const responseTime = Date.now() - startTime
       await logApiCall(payload, req, {
-        method: 'GET',
-        path: '/api/knowi',
+        method,
+        path: pathname,
         routeId,
         apiKeyId,
         statusCode: 500,
@@ -145,8 +154,8 @@ export async function GET(req: NextRequest) {
 
     // Log successful API call
     await logApiCall(payload, req, {
-      method: 'GET',
-      path: '/api/knowi',
+      method,
+      path: pathname,
       routeId,
       apiKeyId,
       statusCode,
@@ -160,15 +169,16 @@ export async function GET(req: NextRequest) {
     return Response.json(responseData || { error: 'No response from function' }, { status: statusCode })
 
   } catch (error: any) {
-    console.error('Error in /api/knowi:', error)
+    console.error(`Error in dynamic route [${method}]:`, error)
 
     const responseTime = Date.now() - startTime
     const payload = await getPayload({ config })
     const requestData = extractRequestData(req)
+    const pathname = new URL(req.url).pathname
 
     await logApiCall(payload, req, {
-      method: 'GET',
-      path: '/api/knowi',
+      method,
+      path: pathname,
       routeId,
       apiKeyId,
       statusCode: 500,
@@ -183,4 +193,24 @@ export async function GET(req: NextRequest) {
       message: error.message
     }, { status: 500 })
   }
+}
+
+export async function GET(req: NextRequest) {
+  return handleRequest(req, 'GET')
+}
+
+export async function POST(req: NextRequest) {
+  return handleRequest(req, 'POST')
+}
+
+export async function PUT(req: NextRequest) {
+  return handleRequest(req, 'PUT')
+}
+
+export async function PATCH(req: NextRequest) {
+  return handleRequest(req, 'PATCH')
+}
+
+export async function DELETE(req: NextRequest) {
+  return handleRequest(req, 'DELETE')
 }
