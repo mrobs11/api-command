@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
 import './dashboard.css'
 
 interface Stats {
@@ -119,8 +120,13 @@ export default function Dashboard() {
   return (
     <div className="dashboard-container">
       <header className="dashboard-header">
-        <h1>API Analytics Dashboard</h1>
-        <p className="subtitle">Real-time monitoring and visual connections</p>
+        <div>
+          <h1>API Analytics Dashboard</h1>
+          <p className="subtitle">Real-time monitoring and visual connections</p>
+        </div>
+        <Link href="/admin" className="back-to-admin-link">
+          ← Back to Admin
+        </Link>
       </header>
 
       {/* Stats Cards */}
@@ -129,7 +135,7 @@ export default function Dashboard() {
           <div className="stat-icon">🛣️</div>
           <div className="stat-content">
             <h3>Routes</h3>
-            <div className="stat-number">{stats.activeRoutes}/{stats.totalRoutes}</div>
+            <div className="stat-number">{stats.activeRoutes} / {stats.totalRoutes}</div>
             <div className="stat-label">Active / Total</div>
           </div>
         </div>
@@ -138,7 +144,7 @@ export default function Dashboard() {
           <div className="stat-icon">🔑</div>
           <div className="stat-content">
             <h3>API Keys</h3>
-            <div className="stat-number">{stats.activeKeys}/{stats.totalKeys}</div>
+            <div className="stat-number">{stats.activeKeys} / {stats.totalKeys}</div>
             <div className="stat-label">Active / Total</div>
           </div>
         </div>
@@ -147,7 +153,7 @@ export default function Dashboard() {
           <div className="stat-icon">⚡</div>
           <div className="stat-content">
             <h3>Functions</h3>
-            <div className="stat-number">{stats.activeFunctions}/{stats.totalFunctions}</div>
+            <div className="stat-number">{stats.activeFunctions} / {stats.totalFunctions}</div>
             <div className="stat-label">Active / Total</div>
           </div>
         </div>
@@ -392,7 +398,10 @@ function ConnectionDiagram({ connections }: { connections: ConnectionData }) {
         <div className="node-dropdown keys-dropdown">
           <h3>🔑 API Keys</h3>
           <div className="dropdown-list">
-            {connections.keys.map((key: any) => (
+            {connections.keys.sort((a: any, b: any) => {
+              if (a.isActive === b.isActive) return 0
+              return a.isActive ? -1 : 1
+            }).map((key: any) => (
               <div key={key.id} className="dropdown-item">
                 <div className="item-header">
                   <span className="item-name">{key.name}</span>
@@ -414,7 +423,10 @@ function ConnectionDiagram({ connections }: { connections: ConnectionData }) {
         <div className="node-dropdown routes-dropdown">
           <h3>🛣️ Routes</h3>
           <div className="dropdown-list">
-            {connections.routes.map((route: any) => (
+            {connections.routes.sort((a: any, b: any) => {
+              if (a.isActive === b.isActive) return 0
+              return a.isActive ? -1 : 1
+            }).map((route: any) => (
               <div key={route.id} className="dropdown-item">
                 <div className="item-header">
                   <span className={`method-badge ${route.method?.toLowerCase()}`}>{route.method}</span>
@@ -438,7 +450,10 @@ function ConnectionDiagram({ connections }: { connections: ConnectionData }) {
         <div className="node-dropdown functions-dropdown">
           <h3>⚡ Functions</h3>
           <div className="dropdown-list">
-            {connections.functions.map((func: any) => (
+            {connections.functions.sort((a: any, b: any) => {
+              if (a.isActive === b.isActive) return 0
+              return a.isActive ? -1 : 1
+            }).map((func: any) => (
               <div key={func.id} className="dropdown-item">
                 <div className="item-header">
                   <span className="item-name">{func.name}</span>

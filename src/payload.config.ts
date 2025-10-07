@@ -16,6 +16,7 @@ import { Keys } from './collections/Keys'
 import { ServiceCategories } from './collections/ServiceCategories'
 import { ApiLogs } from './collections/ApiLogs'
 import { customEndpoints } from './server/endpoints'
+import { DashboardLink } from './components/DashboardLink'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -25,6 +26,9 @@ export default buildConfig({
     user: Users.slug,
     importMap: {
       baseDir: path.resolve(dirname),
+    },
+    components: {
+      beforeNavLinks: [DashboardLink],
     },
   },
   collections: [Users, Media, Routes, Functions, Endpoints, Keys, ServiceCategories, ApiLogs],
