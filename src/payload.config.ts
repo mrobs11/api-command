@@ -14,6 +14,7 @@ import { Functions } from './collections/Functions'
 import { Endpoints } from './collections/Endpoints'
 import { Keys } from './collections/Keys'
 import { ServiceCategories } from './collections/ServiceCategories'
+import { Pages } from './collections/Pages'
 import { ApiLogs } from './collections/ApiLogs'
 import { customEndpoints } from './server/endpoints'
 import { DashboardLink } from './components/DashboardLink'
@@ -31,7 +32,7 @@ export default buildConfig({
       beforeNavLinks: [DashboardLink],
     },
   },
-  collections: [Users, Media, Routes, Functions, Endpoints, Keys, ServiceCategories, ApiLogs],
+  collections: [Users, Media, Routes, Functions, Endpoints, Keys, ServiceCategories, ApiLogs, Pages],
   endpoints: customEndpoints,
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET!,
