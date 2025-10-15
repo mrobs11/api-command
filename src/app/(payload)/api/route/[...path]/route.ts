@@ -133,6 +133,7 @@ async function handleRequest(req: NextRequest, method: string) {
     // Create a response object that works with the function loader
     let responseData: any = null
     let statusCode = 200
+    let rawResponse: Response | null = null
 
     const mockRes = {
       json: (data: any) => { responseData = data },
@@ -140,17 +141,40 @@ async function handleRequest(req: NextRequest, method: string) {
         statusCode = code
         return mockRes
       },
+      raw: (response: Response) => { rawResponse = response },
       headersSent: false
     }
 
     // Execute the function
-    await loadAndExecuteFunction(functionDoc, {
+    const result = await loadAndExecuteFunction(functionDoc, {
       req: req as any,
       res: mockRes,
       payload
     })
 
+    // If function returned a Response object directly, use it
+    if (result instanceof Response) {
+      rawResponse = result
+    }
+
     const responseTime = Date.now() - startTime
+
+    // If we have a raw response (for streaming), return it directly
+    if (rawResponse) {
+      // Log without response body (streaming)
+      await logApiCall(payload, req, {
+        method,
+        path: pathname,
+        routeId,
+        apiKeyId,
+        statusCode: rawResponse.status,
+        responseTime,
+        requestQuery: requestData.query,
+        requestHeaders: requestData.headers,
+      })
+
+      return rawResponse
+    }
 
     // Log successful API call
     await logApiCall(payload, req, {
