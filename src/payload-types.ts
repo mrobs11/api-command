@@ -213,6 +213,10 @@ export interface Route {
     maxRequests?: number | null;
   };
   isActive?: boolean | null;
+  /**
+   * If enabled, all requests to this route will be logged in the API Logs collection
+   */
+  enableLogging?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -571,6 +575,7 @@ export interface RoutesSelect<T extends boolean = true> {
         maxRequests?: T;
       };
   isActive?: T;
+  enableLogging?: T;
   updatedAt?: T;
   createdAt?: T;
 }

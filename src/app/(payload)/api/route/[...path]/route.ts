@@ -56,22 +56,28 @@ async function handleRequest(req: NextRequest, method: string) {
     const route = routeResult.docs[0]
     routeId = route.id
 
+    // Check if logging is enabled for this route (defaults to true)
+    const loggingEnabled = route.enableLogging !== false
+
     // Check if authentication is required
     if (route.requiresAuth) {
       const authResult = await validateApiKey(req, payload)
 
       if (!authResult.success && authResult.error) {
         const responseTime = Date.now() - startTime
-        await logApiCall(payload, req, {
-          method,
-          path: pathname,
-          routeId,
-          statusCode: authResult.error.status,
-          responseTime,
-          requestQuery: requestData.query,
-          requestHeaders: requestData.headers,
-          errorMessage: authResult.error.message,
-        })
+
+        if (loggingEnabled) {
+          await logApiCall(payload, req, {
+            method,
+            path: pathname,
+            routeId,
+            statusCode: authResult.error.status,
+            responseTime,
+            requestQuery: requestData.query,
+            requestHeaders: requestData.headers,
+            errorMessage: authResult.error.message,
+          })
+        }
 
         return Response.json({
           error: 'Authorization Failed',
@@ -87,17 +93,20 @@ async function handleRequest(req: NextRequest, method: string) {
     // Get the function from the route
     if (!route.function) {
       const responseTime = Date.now() - startTime
-      await logApiCall(payload, req, {
-        method,
-        path: pathname,
-        routeId,
-        apiKeyId,
-        statusCode: 500,
-        responseTime,
-        requestQuery: requestData.query,
-        requestHeaders: requestData.headers,
-        errorMessage: 'No function assigned to this route',
-      })
+
+      if (loggingEnabled) {
+        await logApiCall(payload, req, {
+          method,
+          path: pathname,
+          routeId,
+          apiKeyId,
+          statusCode: 500,
+          responseTime,
+          requestQuery: requestData.query,
+          requestHeaders: requestData.headers,
+          errorMessage: 'No function assigned to this route',
+        })
+      }
 
       return Response.json({
         error: 'Configuration Error',
@@ -112,17 +121,20 @@ async function handleRequest(req: NextRequest, method: string) {
 
     if (!functionDoc || !functionDoc.isActive) {
       const responseTime = Date.now() - startTime
-      await logApiCall(payload, req, {
-        method,
-        path: pathname,
-        routeId,
-        apiKeyId,
-        statusCode: 500,
-        responseTime,
-        requestQuery: requestData.query,
-        requestHeaders: requestData.headers,
-        errorMessage: 'Function not found or inactive',
-      })
+
+      if (loggingEnabled) {
+        await logApiCall(payload, req, {
+          method,
+          path: pathname,
+          routeId,
+          apiKeyId,
+          statusCode: 500,
+          responseTime,
+          requestQuery: requestData.query,
+          requestHeaders: requestData.headers,
+          errorMessage: 'Function not found or inactive',
+        })
+      }
 
       return Response.json({
         error: 'Configuration Error',
@@ -161,33 +173,37 @@ async function handleRequest(req: NextRequest, method: string) {
 
     // If we have a raw response (for streaming), return it directly
     if (rawResponse) {
-      // Log without response body (streaming)
+      // Log without response body (streaming) if logging is enabled
+      if (loggingEnabled) {
+        await logApiCall(payload, req, {
+          method,
+          path: pathname,
+          routeId,
+          apiKeyId,
+          statusCode: rawResponse.status,
+          responseTime,
+          requestQuery: requestData.query,
+          requestHeaders: requestData.headers,
+        })
+      }
+
+      return rawResponse
+    }
+
+    // Log successful API call if logging is enabled
+    if (loggingEnabled) {
       await logApiCall(payload, req, {
         method,
         path: pathname,
         routeId,
         apiKeyId,
-        statusCode: rawResponse.status,
+        statusCode,
         responseTime,
         requestQuery: requestData.query,
         requestHeaders: requestData.headers,
+        responseBody: responseData,
       })
-
-      return rawResponse
     }
-
-    // Log successful API call
-    await logApiCall(payload, req, {
-      method,
-      path: pathname,
-      routeId,
-      apiKeyId,
-      statusCode,
-      responseTime,
-      requestQuery: requestData.query,
-      requestHeaders: requestData.headers,
-      responseBody: responseData,
-    })
 
     // Return the response
     return Response.json(responseData || { error: 'No response from function' }, { status: statusCode })

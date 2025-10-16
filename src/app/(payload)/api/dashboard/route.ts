@@ -113,12 +113,17 @@ export async function GET(req: NextRequest) {
     const connections = {
       routes: routes.docs.map((r: any) => ({
         id: r.id,
+        name: r.name,
         path: r.path,
         method: r.method,
+        description: r.description,
         isActive: r.isActive,
         requiresAuth: r.requiresAuth,
+        enableLogging: r.enableLogging !== undefined ? r.enableLogging : true,
+        function: r.function,
         functionId: typeof r.function === 'object' ? r.function.id : r.function,
         functionName: typeof r.function === 'object' ? r.function.name : null,
+        endpoint: r.endpoint,
         endpointId: typeof r.endpoint === 'object' ? r.endpoint?.id : r.endpoint,
         endpointName: typeof r.endpoint === 'object' ? r.endpoint?.name : null,
       })),

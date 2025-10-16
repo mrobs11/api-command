@@ -100,5 +100,14 @@ export const Routes: CollectionConfig = {
       defaultValue: true,
       label: 'Active',
     },
+    {
+      name: 'enableLogging',
+      type: 'checkbox',
+      defaultValue: true,
+      label: 'Enable API Logging',
+      admin: {
+        description: 'If enabled, all requests to this route will be logged in the API Logs collection',
+      },
+    },
   ],
 }
