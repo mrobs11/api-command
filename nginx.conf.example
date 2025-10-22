@@ -1,0 +1,238 @@
+# Nginx Reverse Proxy Configuration for API Command
+# 
+# This configuration provides defense-in-depth security for your API Command application.
+# Copy this to your Nginx configuration and customize for your environment.
+#
+# Location: /etc/nginx/sites-available/api-command
+# Then: sudo ln -s /etc/nginx/sites-available/api-command /etc/nginx/sites-enabled/
+# Test: sudo nginx -t
+# Reload: sudo systemctl reload nginx
+
+# Rate limiting zones
+limit_req_zone $binary_remote_addr zone=api_limit:10m rate=100r/m;
+limit_req_zone $binary_remote_addr zone=admin_limit:10m rate=20r/m;
+limit_req_zone $binary_remote_addr zone=login_limit:10m rate=5r/m;
+
+# Connection limiting
+limit_conn_zone $binary_remote_addr zone=addr:10m;
+
+# Upstream backend (your Next.js application)
+upstream api_command_backend {
+    server 127.0.0.1:3000;  # Internal Next.js server
+    keepalive 32;
+}
+
+# HTTP -> HTTPS redirect
+server {
+    listen 80;
+    listen [::]:80;
+    server_name api.yourdomain.com;  # CHANGE THIS
+    
+    # Allow Let's Encrypt verification
+    location /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+    }
+    
+    # Redirect everything else to HTTPS
+    location / {
+        return 301 https://$server_name$request_uri;
+    }
+}
+
+# HTTPS server
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name api.yourdomain.com;  # CHANGE THIS
+    
+    # SSL Configuration
+    ssl_certificate /etc/letsencrypt/live/api.yourdomain.com/fullchain.pem;  # CHANGE THIS
+    ssl_certificate_key /etc/letsencrypt/live/api.yourdomain.com/privkey.pem;  # CHANGE THIS
+    ssl_trusted_certificate /etc/letsencrypt/live/api.yourdomain.com/chain.pem;  # CHANGE THIS
+    
+    # SSL Security Settings
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384';
+    ssl_prefer_server_ciphers on;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 10m;
+    ssl_stapling on;
+    ssl_stapling_verify on;
+    
+    # Diffie-Hellman parameter for DHE ciphersuites
+    # Generate with: sudo openssl dhparam -out /etc/nginx/dhparam.pem 2048
+    ssl_dhparam /etc/nginx/dhparam.pem;
+    
+    # Security Headers
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()" always;
+    
+    # CSP - Adjust based on your needs
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none';" always;
+    
+    # Logging
+    access_log /var/log/nginx/api-command-access.log;
+    error_log /var/log/nginx/api-command-error.log warn;
+    
+    # Connection limits
+    limit_conn addr 10;  # Max 10 concurrent connections per IP
+    
+    # Client body size limit
+    client_max_body_size 10M;
+    
+    # Timeouts
+    client_body_timeout 30s;
+    client_header_timeout 30s;
+    send_timeout 60s;
+    keepalive_timeout 65s;
+    
+    # Buffer sizes
+    client_body_buffer_size 16K;
+    client_header_buffer_size 1k;
+    large_client_header_buffers 4 8k;
+    
+    # Hide Nginx version
+    server_tokens off;
+    
+    # Admin Panel - RESTRICT ACCESS
+    location /admin {
+        # IP Whitelist - CHANGE THESE TO YOUR IPs
+        allow 192.168.1.0/24;  # Your internal network
+        allow 10.0.0.0/8;      # VPN network
+        allow 203.0.113.0/24;  # Your office IP range
+        deny all;
+        
+        # Rate limiting for admin
+        limit_req zone=admin_limit burst=10 nodelay;
+        
+        # Proxy to backend
+        proxy_pass http://api_command_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+        
+        # Timeouts
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+    
+    # Login endpoint - Extra rate limiting
+    location ~ ^/api/(users/login|two-factor) {
+        # Very strict rate limiting to prevent brute force
+        limit_req zone=login_limit burst=3 nodelay;
+        
+        # Block API key in query string
+        if ($args ~* "key=") {
+            return 400 "API key must be in header, not query string";
+        }
+        
+        # Require API key header for API routes
+        if ($http_x_api_key = "") {
+            return 401 "API key required in X-API-Key header";
+        }
+        
+        proxy_pass http://api_command_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+    }
+    
+    # API Routes
+    location /api {
+        # Rate limiting
+        limit_req zone=api_limit burst=20 nodelay;
+        
+        # Block API key in query string
+        if ($args ~* "key=") {
+            return 400 "API key must be in header, not query string";
+        }
+        
+        # Require API key header for API routes (except public routes)
+        # Uncomment if you want to enforce API key for all routes
+        # if ($http_x_api_key = "") {
+        #     return 401 "API key required in X-API-Key header";
+        # }
+        
+        # Block common attack patterns
+        if ($request_uri ~* "(\.\./)|(\.\.\\)") {
+            return 403 "Path traversal attempt blocked";
+        }
+        
+        if ($http_user_agent ~* (nmap|nikto|wikto|sf|sqlmap|bsqlbf|w3af|acunetix|havij|appscan)) {
+            return 403 "Scanner detected";
+        }
+        
+        # Proxy to backend
+        proxy_pass http://api_command_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+        
+        # Timeouts (longer for API routes that might be slow)
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 90s;
+        proxy_read_timeout 90s;
+    }
+    
+    # Static files and Next.js
+    location / {
+        # Rate limiting (more generous for regular pages)
+        limit_req zone=api_limit burst=50 nodelay;
+        
+        proxy_pass http://api_command_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+    }
+    
+    # Block access to sensitive files
+    location ~ /\. {
+        deny all;
+        return 404;
+    }
+    
+    location ~ \.(env|git|svn|htaccess|htpasswd)$ {
+        deny all;
+        return 404;
+    }
+    
+    # Health check endpoint (optional)
+    location /health {
+        access_log off;
+        proxy_pass http://api_command_backend;
+    }
+}
+
+# Optional: Additional security - IP-based rate limiting for entire server
+# Uncomment if you want global rate limiting
+# limit_req_zone $binary_remote_addr zone=global_limit:10m rate=200r/m;
+# 
+# server {
+#     ...
+#     limit_req zone=global_limit burst=100 nodelay;
+# }

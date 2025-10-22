@@ -260,6 +260,47 @@ export interface Function {
   timeout?: number | null;
   isAsync?: boolean | null;
   isActive?: boolean | null;
+  /**
+   * Inline functions must be approved before execution (configurable in production)
+   */
+  approved?: boolean | null;
+  /**
+   * User who approved this function
+   */
+  approvedBy?: (string | null) | User;
+  approvedAt?: string | null;
+  /**
+   * Optional expiration date for approval (leave empty for no expiration)
+   */
+  approvalExpires?: string | null;
+  /**
+   * Automated security analysis score (higher is better)
+   */
+  securityScore?: number | null;
+  /**
+   * Security issues detected by static analysis
+   */
+  securityIssues?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Security warnings from static analysis
+   */
+  securityWarnings?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -604,6 +645,13 @@ export interface FunctionsSelect<T extends boolean = true> {
   timeout?: T;
   isAsync?: T;
   isActive?: T;
+  approved?: T;
+  approvedBy?: T;
+  approvedAt?: T;
+  approvalExpires?: T;
+  securityScore?: T;
+  securityIssues?: T;
+  securityWarnings?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -1,6 +1,9 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { fileURLToPath } from 'url'
 import { dirname, join } from 'path'
+import { sandboxConfig } from '@/config/sandbox.config'
+import { executeSandboxedFunction, validateFunctionApproval, checkRateLimit } from './sandboxedFunctionLoader'
+import { analyzeCode, validateCodeBeforeSave } from './codeAnalysis'
 
 /**
  * Dynamic Function Loader
@@ -47,11 +50,90 @@ export async function loadAndExecuteFunction(
 }
 
 /**
- * Execute inline code safely
- * Note: This uses AsyncFunction which requires trust in the admin users
- * Only allow trusted users to create inline functions
+ * Execute inline code safely using VM2 sandbox
+ * 
+ * SECURITY: This now uses VM2 sandbox for secure code execution.
+ * Legacy unsafe execution is only available in development mode.
  */
 async function executeInlineCode(
+  functionDoc: any,
+  context: FunctionContext,
+): Promise<void> {
+  const { req, res, payload } = context
+
+  // Check if function requires approval
+  const approvalCheck = await validateFunctionApproval(functionDoc, payload)
+  if (!approvalCheck.approved) {
+    if (!res.headersSent) {
+      res.status(403).json({
+        error: 'Function Not Approved',
+        message: approvalCheck.reason || 'Function requires approval before execution',
+      })
+    }
+    return
+  }
+
+  // Check rate limits
+  const rateLimitCheck = checkRateLimit(functionDoc.id)
+  if (!rateLimitCheck.allowed) {
+    if (!res.headersSent) {
+      res.status(429).json({
+        error: 'Rate Limit Exceeded',
+        message: rateLimitCheck.reason || 'Too many requests',
+      })
+    }
+    return
+  }
+
+  // Perform static code analysis (for monitoring/logging)
+  const codeAnalysis = analyzeCode(functionDoc.inlineCode || '')
+  if (sandboxConfig.alertOnSuspiciousPatterns && !codeAnalysis.safe) {
+    console.warn(`⚠️  Executing function with security warnings:`, {
+      functionId: functionDoc.id,
+      functionName: functionDoc.name,
+      issues: codeAnalysis.issues,
+      score: codeAnalysis.score,
+    })
+  }
+
+  // Use sandboxed execution (secure)
+  if (sandboxConfig.enableSandbox) {
+    try {
+      await executeSandboxedFunction(functionDoc, context)
+    } catch (error: any) {
+      console.error('Sandboxed execution error:', error)
+      if (!res.headersSent) {
+        res.status(500).json({
+          error: 'Function Execution Error',
+          message: error.message,
+        })
+      }
+    }
+    return
+  }
+
+  // Legacy unsafe execution (ONLY in development)
+  if (sandboxConfig.allowUnsafeExecution && process.env.NODE_ENV === 'development') {
+    console.warn('⚠️  WARNING: Using UNSAFE code execution (development mode only)!')
+    await executeInlineCodeUnsafe(functionDoc, context)
+  } else {
+    console.error('❌ Unsafe execution blocked: Sandbox is disabled but unsafe execution not allowed')
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: 'Configuration Error',
+        message: 'Sandbox is disabled. Enable sandbox or allow unsafe execution in development.',
+      })
+    }
+  }
+}
+
+/**
+ * UNSAFE: Legacy inline code execution without sandbox
+ * DO NOT USE IN PRODUCTION
+ * 
+ * @deprecated Use executeSandboxedFunction instead
+ */
+async function executeInlineCodeUnsafe(
   functionDoc: any,
   context: FunctionContext,
 ): Promise<void> {
@@ -85,9 +167,6 @@ async function executeInlineCode(
     code = lines.join('\n')
 
     console.log('Executing inline code (first 200 chars):', code.substring(0, 200))
-    console.log('Full code length:', code.length)
-    console.log('Last 200 chars:', code.substring(code.length - 200))
-    console.log('Full code:', code)
 
     // Create an async function from the code
     // WARNING: This evaluates user code. Only allow trusted admins to create functions!
@@ -251,18 +330,11 @@ export function clearFunctionCache(functionPath?: string): void {
 
 /**
  * Validate function code before saving
+ * Now includes static security analysis
  */
 export function validateFunctionCode(code: string): { valid: boolean; error?: string } {
-  try {
-    // Basic syntax check
-    new Function(code)
-    return { valid: true }
-  } catch (error: any) {
-    return {
-      valid: false,
-      error: error?.message || 'Invalid code',
-    }
-  }
+  // Use the new security-aware validation
+  return validateCodeBeforeSave(code)
 }
 
 /**
